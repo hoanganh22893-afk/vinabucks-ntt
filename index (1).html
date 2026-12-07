@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VINABUCKS NGUYỄN TẤT THÀNH — POS &amp; QR Order</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --surface-2: #f9fafb;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --primary-light: #ccfbf1;
+    --accent: #d97706;
+    --accent-light: #fef3c7;
+    --danger: #dc2626;
+    --danger-light: #fee2e2;
+    --success: #15803d;
+    --success-light: #dcfce7;
+    --radius: 12px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    min-height: 100vh;
+  }
+
+  /* Topbar */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), #0284c7);
+    color: #fff;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+  }
+  .brand-title { font-weight: 700; font-size: 15px; color: var(--text); }
+  .brand-sub { font-size: 12px; color: var(--muted); }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  button, .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  button:hover { background: var(--surface-2); border-color: #cbd5e1; }
+  button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  button.primary:hover { background: var(--primary-dark); }
+  button.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+  button.success { background: var(--success); color: #fff; border-color: var(--success); }
+  button.small { padding: 5px 9px; font-size: 12px; }
+
+  /* Layout Modes */
+  .app-shell {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 14px;
+    padding: 14px;
+    max-width: 1600px;
+    margin: 0 auto;
+    align-items: start;
+  }
+  .app-shell.mode-pos { grid-template-columns: 1fr; max-width: 1280px; }
+  .app-shell.mode-customer {
+    grid-template-columns: minmax(320px, 480px);
+    justify-content: center;
+    padding: 10px;
+  }
+
+  /* Khóa chặt các chức năng quản trị & thanh chuyển chế độ khi khách quét QR bàn */
+  body.customer-locked .topbar,
+  body.customer-locked .pos-col,
+  body.customer-locked .staff-only-ctrl {
+    display: none !important;
+  }
+  body.customer-locked .app-shell {
+    grid-template-columns: minmax(320px, 480px) !important;
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .panel-body { padding: 14px; }
+
+  /* Tabs inside POS */
+  .pos-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 10px 14px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-wrap: wrap;
+  }
+  .pos-tab {
+    border: none;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    padding: 9px 12px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .pos-tab.active {
+    color: var(--primary);
+    border-bottom-color: var(--primary);
+    background: transparent;
+  }
+
+  /* Tables Grid */
+  .tables-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 10px;
+  }
+  .table-card {
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    background: #fff;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    position: relative;
+  }
+  .table-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+  .table-card.selected { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(15,118,110,0.18); }
+  .table-card.status-serving { border-color: #0284c7; background: #f0f9ff; }
+  .table-card.status-pending {
+    border-color: var(--accent);
+    background: var(--accent-light);
+    animation: pulseAlert 1.2s infinite;
+  }
+  .table-card.status-pay_requested {
+    border-color: var(--danger);
+    background: var(--danger-light);
+    animation: pulseAlert 1.2s infinite;
+  }
+  @keyframes pulseAlert {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(217, 119, 6, 0); }
+  }
+
+  .table-code { font-weight: 800; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .table-total { font-weight: 700; font-size: 14px; color: var(--primary-dark); margin-top: 6px; }
+  .table-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .pill.free { background: #e2e8f0; color: #475569; }
+  .pill.serving { background: #bae6fd; color: #0369a1; }
+  .pill.pending { background: #fde68a; color: #92400e; }
+  .pill.pay_requested { background: #fecaca; color: #991b1b; }
+
+  .call-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  /* Active Table Drawer */
+  .active-table-box {
+    margin-top: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    background: var(--surface-2);
+  }
+  .order-line {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .order-line-title { font-weight: 700; font-size: 13px; }
+  .order-line-sub { font-size: 12px; color: var(--muted); }
+
+  /* Menu & Customer Phone */
+  .phone-frame {
+    border: 2px solid #cbd5e1;
+    border-radius: 22px;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+  }
+  .app-shell.mode-customer .phone-frame,
+  body.customer-locked .phone-frame {
+    border-radius: 14px;
+    border-width: 1px;
+  }
+  .brand-customer-bar {
+    background: linear-gradient(135deg, #0f766e, #115e59);
+    color: #fff;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .table-fixed-badge {
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .brand-customer-bar select, .brand-customer-bar button.mini {
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .brand-customer-bar select option { color: #0f172a; background: #fff; }
+
+  .cat-bar {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .cat-btn {
+    white-space: nowrap;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+
+  .menu-list {
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+    max-height: 440px;
+    overflow-y: auto;
+  }
+  .menu-item {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: #fff;
+  }
+  .menu-name { font-weight: 700; font-size: 14px; }
+  .menu-desc { font-size: 12px; color: var(--muted); }
+  .menu-price { font-weight: 800; font-size: 13px; color: var(--primary-dark); margin-top: 4px; }
+
+  .cart-box {
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+    padding: 12px;
+  }
+  .cart-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+
+  /* QR Grid */
+  .qr-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .qr-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    background: #fff;
+    text-align: center;
+  }
+  .qr-holder {
+    width: 136px;
+    height: 136px;
+    margin: 8px auto;
+    display: grid;
+    place-items: center;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 4px;
+    background: #fff;
+  }
+  .qr-link-text {
+    font-size: 11px;
+    color: var(--muted);
+    word-break: break-all;
+    background: var(--surface-2);
+    padding: 4px 6px;
+    border-radius: 6px;
+    margin: 6px 0;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 14px;
+    width: 100%;
+    max-width: 440px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+  }
+  .modal-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+  }
+  .modal-body { padding: 14px 16px; }
+  .modal-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .option-group { margin-bottom: 12px; }
+  .option-label { font-size: 12px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .chip.selected {
+    background: var(--primary-light);
+    border-color: var(--primary);
+    color: var(--primary-dark);
+  }
+
+  input[type="text"], input[type="number"], select.form-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+    color: var(--text);
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .kpi-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    background: var(--surface-2);
+  }
+  .kpi-val { font-size: 18px; font-weight: 800; color: var(--primary-dark); margin-top: 4px; }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 200;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    display: none;
+  }
+  .toast.show { display: block; }
+
+  @media (max-width: 960px) {
+    .app-shell { grid-template-columns: 1fr; }
+  }
+  @media print {
+    .topbar, .pos-tabs, .no-print, .customer-col { display: none !important; }
+    .app-shell { display: block; padding: 0; }
+    .panel { border: none; box-shadow: none; }
+  }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<header class="topbar no-print">
+  <div class="brand">
+    <div class="brand-badge">VB</div>
+    <div>
+      <div class="brand-title">VINABUCKS NGUYỄN TẤT THÀNH</div>
+      <div class="brand-sub">POS Bán Hàng &amp; Gọi Món QR (BIDV • 8812879888)</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button id="btnModeSplit" class="active" onclick="setLayoutMode('split')">Chia đôi</button>
+    <button id="btnModePos" onclick="setLayoutMode('pos')">Thu ngân (POS)</button>
+    <button id="btnModeCustomer" onclick="setLayoutMode('customer')">Khách hàng (QR)</button>
+    <button id="btnSound" class="active" onclick="toggleSound()">Chuông: BẬT</button>
+    <button class="small" onclick="resetDemoData()">Khôi phục mẫu</button>
+  </div>
+</header>
+
+<main id="appShell" class="app-shell">
+  <!-- CỘT POS THU NGÂN -->
+  <section id="posColumn" class="panel pos-col">
+    <div class="pos-tabs no-print">
+      <button class="pos-tab active" data-tab="tables" onclick="switchPosTab('tables')">Sơ đồ bàn</button>
+      <button class="pos-tab" data-tab="qr" onclick="switchPosTab('qr')">Tạo mã QR Bàn &amp; VietQR</button>
+      <button class="pos-tab" data-tab="report" onclick="switchPosTab('report')">Báo cáo doanh thu</button>
+    </div>
+
+    <!-- TAB 1: SƠ ĐỒ BÀN -->
+    <div id="tab-tables" class="panel-body">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+          <span class="pill free">Trống</span>
+          <span class="pill pending">Chờ xác nhận đơn</span>
+          <span class="pill serving">Đang phục vụ</span>
+          <span class="pill pay_requested">Yêu cầu thanh toán</span>
+        </div>
+        <button class="primary small" onclick="addNewTable()">+ Thêm bàn mới</button>
+      </div>
+
+      <div id="tablesGrid" class="tables-grid"></div>
+
+      <div id="activeTableBox" class="active-table-box"></div>
+    </div>
+
+    <!-- TAB 2: TẠO MÃ QR BÀN & CẤU HÌNH VIETQR -->
+    <div id="tab-qr" class="panel-body" style="display:none;">
+      <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+        <div style="font-weight:700; margin-bottom:8px;">Cấu hình tài khoản nhận tiền VietQR (BIDV)</div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+          <div>
+            <label class="option-label">Ngân hàng (BIN)</label>
+            <select id="cfgBankBin" class="form-input" onchange="saveBankConfig()">
+              <option value="970418" selected>BIDV (970418)</option>
+              <option value="970422">MB Bank (970422)</option>
+              <option value="970436">Vietcombank (970436)</option>
+              <option value="970415">VietinBank (970415)</option>
+              <option value="970407">Techcombank (970407)</option>
+            </select>
+          </div>
+          <div>
+            <label class="option-label">Số tài khoản</label>
+            <input id="cfgAccountNo" type="text" value="8812879888" onchange="saveBankConfig()" />
+          </div>
+          <div>
+            <label class="option-label">Chủ tài khoản</label>
+            <input id="cfgAccountName" type="text" value="NGUYEN HOANG ANH" onchange="saveBankConfig()" />
+          </div>
+          <div>
+            <label class="option-label">Chi nhánh / Ghi chú</label>
+            <input id="cfgBranch" type="text" value="BIDV - PGD Vĩnh Tường" onchange="saveBankConfig()" />
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <label class="option-label">Link trang web trên GitHub Pages (để khách quét QR mở thẳng thực đơn khóa bàn)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input id="cfgBaseUrl" type="text" value="https://hoanganh22893-afk.github.io/vinabucks-ntt/" onchange="saveBankConfig()" style="flex:1; min-width:220px;" />
+            <button class="small primary" onclick="useCurrentPageUrl()">Dùng link hiện tại</button>
+            <button class="small" onclick="renderAllTableQRs()">Tạo lại toàn bộ QR</button>
+          </div>
+          <div class="table-meta" style="margin-top:4px;">
+            Mỗi mã QR bàn gắn sẵn <code>?table=XX</code>: khi khách quét bằng điện thoại sẽ tự động khóa sang giao diện khách hàng của đúng bàn đó, không hiện thanh chỉnh sửa POS.
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="font-weight:700;">Danh sách mã QR gọi món từng bàn</div>
+        <button class="small" onclick="window.print()">In danh sách QR bàn</button>
+      </div>
+      <div id="qrGrid" class="qr-grid"></div>
+    </div>
+
+    <!-- TAB 3: BÁO CÁO DOANH THU -->
+    <div id="tab-report" class="panel-body" style="display:none;">
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="table-meta">Tổng doanh thu đã thu</div>
+          <div id="kpiRevenue" class="kpi-val">0đ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="table-meta">Số hóa đơn hoàn tất</div>
+          <div id="kpiCount" class="kpi-val">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="table-meta">Đang mở trên bàn</div>
+          <div id="kpiOpen" class="kpi-val">0đ</div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-weight:700;">Lịch sử thanh toán</div>
+        <button class="small" onclick="clearHistory()">Xóa lịch sử</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </section>
+
+  <!-- CỘT KHÁCH HÀNG QUÉT QR -->
+  <section id="customerColumn" class="customer-col">
+    <div class="phone-frame">
+      <div class="brand-customer-bar">
+        <div>
+          <div style="font-size:14px; font-weight:800; letter-spacing:0.2px;">VINABUCKS NGUYỄN TẤT THÀNH</div>
+          <div id="custTableLabel" style="font-size:11px; opacity:0.92;">Đang ngồi tại: Bàn 01</div>
+        </div>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <span id="custTableFixedBadge" class="table-fixed-badge">Bàn 01</span>
+          <select id="custTableSelect" class="staff-only-ctrl" onchange="onCustomerTableChange(this.value)"></select>
+          <button class="mini staff-only-ctrl" onclick="openQrScanModal()">Đổi bàn</button>
+        </div>
+      </div>
+
+      <div style="padding:8px 12px; background:#f8fafc; border-bottom:1px solid var(--border); display:flex; gap:8px; align-items:center; justify-content:space-between;">
+        <input id="custNameInput" type="text" placeholder="Tên khách (tùy chọn, VD: Anh Nam)" style="padding:5px 8px; font-size:12px;" />
+        <button class="small" style="white-space:nowrap;" onclick="callStaffFromCustomer()">Gọi nhân viên</button>
+      </div>
+
+      <div id="categoryBar" class="cat-bar"></div>
+      <div id="customerMenuList" class="menu-list"></div>
+
+      <div class="cart-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:13px;">Giỏ món của bạn (<span id="cartCount">0</span>)</strong>
+          <strong id="cartTotal" style="font-size:14px; color:var(--primary-dark);">0đ</strong>
+        </div>
+        <div id="cartItemsList" style="max-height:130px; overflow-y:auto;"></div>
+
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <button class="primary" style="flex:1; justify-content:center;" onclick="submitCustomerOrder()">Gửi gọi món</button>
+          <button class="accent" style="flex:1; justify-content:center;" onclick="openCustomerPaymentModal()">Thanh toán QR</button>
+        </div>
+
+        <div id="custTableBillBox" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:12px; color:var(--muted);"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- MODAL TÙY CHỌN MÓN -->
+<div id="itemModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="itemModalTitle">Tùy chọn món</span>
+      <button class="small" onclick="closeModal('itemModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="option-group">
+        <div class="option-label">Mức đường</div>
+        <div id="sugarChips" class="chip-row"></div>
+      </div>
+      <div class="option-group">
+        <div class="option-label">Mức đá</div>
+        <div id="iceChips" class="chip-row"></div>
+      </div>
+      <div class="option-group">
+        <div class="option-label">Topping thêm</div>
+        <div id="toppingChips" class="chip-row"></div>
+      </div>
+      <div class="option-group">
+        <div class="option-label">Ghi chú cho quầy pha chế</div>
+        <input id="itemNoteInput" type="text" placeholder="Ví dụ: ít ngọt, tách đá riêng..." />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeModal('itemModal')">Hủy</button>
+      <button id="itemModalConfirmBtn" class="primary">Thêm vào giỏ</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL THANH TOÁN VIETQR -->
+<div id="payModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="payModalTitle">Thanh toán VietQR</span>
+      <button class="small" onclick="closeModal('payModal')">✕</button>
+    </div>
+    <div class="modal-body" style="text-align:center;">
+      <div style="font-weight:800; font-size:14px; color:var(--primary-dark);">VINABUCKS NGUYỄN TẤT THÀNH</div>
+      <div id="payBankInfo" style="font-size:13px; margin-top:4px; margin-bottom:8px;"></div>
+      <div id="payAmountText" style="font-size:20px; font-weight:800; color:var(--primary-dark); margin:6px 0;"></div>
+      <div id="payContentText" style="font-size:12px; color:var(--muted); margin-bottom:10px;"></div>
+      <div style="display:flex; justify-content:center; margin:10px 0;">
+        <img id="vietQrImg" alt="Mã VietQR BIDV" style="width:230px; height:230px; border:1px solid var(--border); border-radius:10px; padding:6px; background:#fff;" />
+      </div>
+      <div id="payFallbackQr" style="display:flex; justify-content:center; margin:8px 0;"></div>
+      <div class="table-meta">Quét bằng ứng dụng Ngân hàng, ZaloPay hoặc Momo hỗ trợ VietQR.</div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeModal('payModal')">Đóng</button>
+      <button id="payConfirmBtn" class="success">Tôi đã chuyển khoản xong</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL QUÉT / CHỌN NHANH QR BÀN (CHỈ HIỆN Ở CHẾ ĐỘ THU NGÂN) -->
+<div id="scanModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Mô phỏng quét QR bàn</span>
+      <button class="small" onclick="closeModal('scanModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="option-group">
+        <div class="option-label">Chọn nhanh bàn</div>
+        <div id="scanTableChips" class="chip-row"></div>
+      </div>
+      <div class="option-group">
+        <div class="option-label">Hoặc dán đường dẫn QR (?table=XX)</div>
+        <div style="display:flex; gap:6px;">
+          <input id="scanUrlInput" type="text" placeholder="Ví dụ: https://hoanganh22893-afk.github.io/vinabucks-ntt/?table=03" />
+          <button class="small primary" onclick="applyScannedUrl()">Áp dụng</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeModal('scanModal')">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const STORAGE_KEY = "VINABUCKS_NTT_POS_V2";
+const CHANNEL_NAME = "VINABUCKS_NTT_POS_CHANNEL_V2";
+
+const MENU_ITEMS = [
+  { id: "cf-1", name: "BẠC XỈU", category: "Cà phê", price: 29000, desc: "Sữa đặc béo ngậy kết hợp cà phê phin truyền thống" },
+  { id: "cf-2", name: "Cà phê đen đá", category: "Cà phê", price: 25000, desc: "Đậm đà hương vị cà phê rang xay nguyên chất" },
+  { id: "cf-3", name: "Cà phê sữa đá", category: "Cà phê", price: 27000, desc: "Cân bằng vị đắng nhẹ và vị ngọt dịu của sữa" },
+  { id: "cf-4", name: "Cà phê muối", category: "Cà phê", price: 32000, desc: "Cà phê đậm vị phủ lớp kem muối mặn ngọt hài hòa" },
+  { id: "tr-1", name: "TRÀ ĐÀO CAM XẢ", category: "Trà trái cây & Trà sữa", price: 35000, desc: "Trà thanh mát hòa quyện đào miếng, cam tươi và sả thơm" },
+  { id: "tr-2", name: "TRÀ ĐÀO", category: "Trà trái cây & Trà sữa", price: 32000, desc: "Trà đào thơm dịu kèm đào giòn ngọt" },
+  { id: "tr-3", name: "XOÀI NON SỮA DỪA", category: "Trà trái cây & Trà sữa", price: 36000, desc: "Xoài non chua ngọt mát lạnh cùng cốt dừa béo thơm" },
+  { id: "tr-4", name: "Trà sữa truyền thống", category: "Trà trái cây & Trà sữa", price: 30000, desc: "Trà đậm hương vị lá trà hòa quyện sữa thơm béo" },
+  { id: "sp-1", name: "Matcha latte", category: "Đá xay & Đặc biệt", price: 38000, desc: "Bột matcha xanh mịn kết hợp sữa tươi mát lạnh" },
+  { id: "sp-2", name: "Chocolate đá xay", category: "Đá xay & Đặc biệt", price: 39000, desc: "Sô-cô-la đậm vị xay mịn cùng đá lạnh" },
+  { id: "sp-3", name: "Sữa chua đánh đá", category: "Đá xay & Đặc biệt", price: 30000, desc: "Sữa chua lên men tự nhiên, chua ngọt giải nhiệt" },
+  { id: "sp-4", name: "Trà chanh hạ thổ", category: "Đá xay & Đặc biệt", price: 25000, desc: "Chanh tươi thanh mát giải khát sảng khoái" }
+];
+
+const SUGAR_OPTIONS = ["100% đường", "70% đường", "50% đường", "30% đường", "Không đường"];
+const ICE_OPTIONS = ["Đá chung", "Ít đá", "Nhiều đá", "Không đá"];
+const TOPPING_OPTIONS = [
+  { id: "t-tc", name: "TRÂN CHÂU ĐƯỜNG ĐEN", price: 7000 },
+  { id: "t-ln", name: "THẠCH LÁ NẾP", price: 7000 },
+  { id: "t-nd", name: "NHA ĐAM", price: 7000 },
+  { id: "t-kc", name: "Kem cheese", price: 10000 }
+];
+
+const DEFAULT_BANK = {
+  bankBin: "970418",
+  accountNo: "8812879888",
+  accountName: "NGUYEN HOANG ANH",
+  branch: "BIDV - PGD Vĩnh Tường",
+  baseUrl: "https://hoanganh22893-afk.github.io/vinabucks-ntt/"
+};
+
+function createInitialTables(count = 12) {
+  const arr = [];
+  for (let i = 1; i <= count; i++) {
+    const code = String(i).padStart(2, "0");
+    arr.push({
+      code,
+      name: `Bàn ${code}`,
+      status: "free",
+      customerName: "",
+      callStaff: false,
+      items: [],
+      updatedAt: Date.now()
+    });
+  }
+  return arr;
+}
+
+const scannedTableFromUrl = extractTableCodeFromLocation();
+const isCustomerLockedMode = Boolean(scannedTableFromUrl);
+
+if (isCustomerLockedMode) {
+  document.body.classList.add("customer-locked");
+}
+
+let state = loadState();
+let selectedTableCode = state.tables[0]?.code || "01";
+let customerTableCode = scannedTableFromUrl || state.tables[0]?.code || "01";
+let activeCategory = "Tất cả";
+let cart = [];
+let soundEnabled = true;
+let broadcast = null;
+
+try {
+  broadcast = new BroadcastChannel(CHANNEL_NAME);
+  broadcast.onmessage = (ev) => {
+    if (ev.data && ev.data.type === "STATE_UPDATED") {
+      const prevPending = countAlerts(state.tables);
+      state = loadState();
+      const nextPending = countAlerts(state.tables);
+      if (nextPending > prevPending && !isCustomerLockedMode) {
+        playAlertBeep();
+      }
+      renderAll();
+    }
+  };
+} catch (e) {}
+
+window.addEventListener("storage", (e) => {
+  if (e.key === STORAGE_KEY) {
+    const prevPending = countAlerts(state.tables);
+    state = loadState();
+    const nextPending = countAlerts(state.tables);
+    if (nextPending > prevPending && !isCustomerLockedMode) {
+      playAlertBeep();
+    }
+    renderAll();
+  }
+});
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.tables) && parsed.tables.length > 0) {
+        const mergedBank = { ...DEFAULT_BANK, ...(parsed.bank || {}) };
+        if (!mergedBank.accountNo || mergedBank.accountNo === "0987654321") {
+          mergedBank.bankBin = DEFAULT_BANK.bankBin;
+          mergedBank.accountNo = DEFAULT_BANK.accountNo;
+          mergedBank.accountName = DEFAULT_BANK.accountName;
+          mergedBank.branch = DEFAULT_BANK.branch;
+        }
+        return {
+          tables: parsed.tables,
+          bank: mergedBank,
+          history: Array.isArray(parsed.history) ? parsed.history : []
+        };
+      }
+    }
+  } catch (e) {}
+  return {
+    tables: createInitialTables(12),
+    bank: { ...DEFAULT_BANK },
+    history: []
+  };
+}
+
+function saveState(notify = true) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {}
+  if (notify && broadcast) {
+    try { broadcast.postMessage({ type: "STATE_UPDATED" }); } catch (e) {}
+  }
+}
+
+function countAlerts(tables) {
+  return tables.reduce((sum, t) => {
+    let c = 0;
+    if (t.status === "pending" || t.status === "pay_requested") c++;
+    if (t.callStaff) c++;
+    return sum + c;
+  }, 0);
+}
+
+function formatMoney(num) {
+  return Number(num || 0).toLocaleString("vi-VN") + "đ";
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById("btnSound");
+  btn.textContent = soundEnabled ? "Chuông: BẬT" : "Chuông: TẮT";
+  btn.classList.toggle("active", soundEnabled);
+  if (soundEnabled) playAlertBeep();
+}
+
+function playAlertBeep() {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.22);
+  } catch (e) {}
+}
+
+function setLayoutMode(mode) {
+  if (isCustomerLockedMode) return;
+  const shell = document.getElementById("appShell");
+  shell.classList.remove("mode-pos", "mode-customer");
+  if (mode === "pos") shell.classList.add("mode-pos");
+  if (mode === "customer") shell.classList.add("mode-customer");
+
+  document.getElementById("btnModeSplit").classList.toggle("active", mode === "split");
+  document.getElementById("btnModePos").classList.toggle("active", mode === "pos");
+  document.getElementById("btnModeCustomer").classList.toggle("active", mode === "customer");
+}
+
+function switchPosTab(tabName) {
+  if (isCustomerLockedMode) return;
+  document.querySelectorAll(".pos-tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tabName);
+  });
+  document.getElementById("tab-tables").style.display = tabName === "tables" ? "block" : "none";
+  document.getElementById("tab-qr").style.display = tabName === "qr" ? "block" : "none";
+  document.getElementById("tab-report").style.display = tabName === "report" ? "block" : "none";
+  if (tabName === "qr") renderAllTableQRs();
+  if (tabName === "report") renderReport();
+}
+
+function extractTableCodeFromLocation() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    let raw = params.get("table") || params.get("ban") || "";
+    if (!raw && window.location.hash) {
+      const h = window.location.hash.replace(/^#\/?/, "");
+      const hParams = new URLSearchParams(h.includes("?") ? h.split("?")[1] : h);
+      raw = hParams.get("table") || hParams.get("ban") || "";
+      if (!raw && h.startsWith("table=")) raw = h.split("=")[1];
+      if (!raw && h.startsWith("order/")) raw = h.split("/")[1];
+    }
+    if (!raw) return null;
+    const digits = String(raw).replace(/\D/g, "");
+    if (!digits) return null;
+    return digits.padStart(2, "0");
+  } catch (e) {
+    return null;
+  }
+}
+
+function ensureTableExists(code) {
+  const normalized = String(code || "01").padStart(2, "0");
+  let found = state.tables.find((t) => t.code === normalized);
+  if (!found) {
+    found = {
+      code: normalized,
+      name: `Bàn ${normalized}`,
+      status: "free",
+      customerName: "",
+      callStaff: false,
+      items: [],
+      updatedAt: Date.now()
+    };
+    state.tables.push(found);
+    saveState(false);
+  }
+  return found;
+}
+
+function addNewTable() {
+  const nextNum = state.tables.length + 1;
+  const code = String(nextNum).padStart(2, "0");
+  if (state.tables.some((t) => t.code === code)) {
+    showToast(`Bàn ${code} đã tồn tại`);
+    return;
+  }
+  state.tables.push({
+    code,
+    name: `Bàn ${code}`,
+    status: "free",
+    customerName: "",
+    callStaff: false,
+    items: [],
+    updatedAt: Date.now()
+  });
+  selectedTableCode = code;
+  saveState(true);
+  renderAll();
+  showToast(`Đã thêm Bàn ${code}`);
+}
+
+function getTableTotal(table) {
+  return (table.items || []).reduce((sum, it) => sum + it.unitPrice * it.qty, 0);
+}
+
+function statusText(status) {
+  if (status === "pending") return "Chờ duyệt";
+  if (status === "serving") return "Đang dùng";
+  if (status === "pay_requested") return "Chờ TT";
+  return "Trống";
+}
+
+function renderTables() {
+  if (isCustomerLockedMode) return;
+  const grid = document.getElementById("tablesGrid");
+  grid.innerHTML = "";
+
+  state.tables.forEach((t) => {
+    const total = getTableTotal(t);
+    const card = document.createElement("div");
+    card.className = `table-card status-${t.status} ${t.code === selectedTableCode ? "selected" : ""}`;
+    card.onclick = () => {
+      selectedTableCode = t.code;
+      renderTables();
+      renderActiveTableBox();
+    };
+
+    const callHtml = t.callStaff ? `<span class="call-badge">GỌI NV</span>` : "";
+    card.innerHTML = `
+      ${callHtml}
+      <div class="table-code">
+        <span>Bàn ${t.code}</span>
+        <span class="pill ${t.status}">${statusText(t.status)}</span>
+      </div>
+      <div class="table-total">${total > 0 ? formatMoney(total) : "0đ"}</div>
+      <div class="table-meta">${t.customerName ? "Khách: " + t.customerName : (t.items.length ? t.items.length + " dòng món" : "Chưa có món")}</div>
+    `;
+    grid.appendChild(card);
+  });
+
+  renderActiveTableBox();
+}
+
+function renderActiveTableBox() {
+  if (isCustomerLockedMode) return;
+  const box = document.getElementById("activeTableBox");
+  const table = state.tables.find((t) => t.code === selectedTableCode) || state.tables[0];
+  if (!table) {
+    box.innerHTML = "";
+    return;
+  }
+  selectedTableCode = table.code;
+  const total = getTableTotal(table);
+
+  const itemsHtml = table.items.length
+    ? table.items.map((it, idx) => `
+        <div class="order-line">
+          <div>
+            <div class="order-line-title">${it.qty}x ${it.name} <span style="color:var(--primary-dark);">(${formatMoney(it.unitPrice * it.qty)})</span></div>
+            <div class="order-line-sub">${[it.sugar, it.ice, ...(it.toppings || []).map(tp => "+" + tp.name), it.note ? "Ghi chú: " + it.note : ""].filter(Boolean).join(" • ")}</div>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button class="small" onclick="changeTableItemQty('${table.code}', ${idx}, -1)">-</button>
+            <button class="small" onclick="changeTableItemQty('${table.code}', ${idx}, 1)">+</button>
+            <button class="small danger" onclick="removeTableItem('${table.code}', ${idx})">✕</button>
+          </div>
+        </div>
+      `).join("")
+    : `<div class="table-meta" style="padding:8px 0;">Bàn chưa có món nào. Khách quét QR gọi món hoặc bấm thêm món trực tiếp.</div>`;
+
+  box.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+      <div>
+        <strong style="font-size:15px;">Chi tiết Bàn ${table.code}</strong>
+        <span class="pill ${table.status}" style="margin-left:6px;">${statusText(table.status)}</span>
+        ${table.customerName ? `<span class="table-meta" style="margin-left:6px;">• Khách: <strong>${table.customerName}</strong></span>` : ""}
+      </div>
+      <div style="font-size:16px; font-weight:800; color:var(--primary-dark);">Tổng: ${formatMoney(total)}</div>
+    </div>
+
+    ${table.callStaff ? `
+      <div style="background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; padding:8px 10px; border-radius:8px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700;">
+        <span>Khách tại Bàn ${table.code} đang bấm gọi nhân viên hỗ trợ!</span>
+        <button class="small" onclick="ackCallStaff('${table.code}')">Đã hỗ trợ</button>
+      </div>
+    ` : ""}
+
+    <div style="margin-bottom:10px;">${itemsHtml}</div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+      ${table.status === "pending" ? `<button class="success small" onclick="confirmPendingOrder('${table.code}')">Xác nhận đơn mới</button>` : ""}
+      <button class="primary small" onclick="quickAddAtCounter('${table.code}')">+ Thêm món tại quầy</button>
+      <button class="small" onclick="window.print()">In tạm tính</button>
+      <button class="accent small" onclick="openPayModalForTable('${table.code}')">Thanh toán VietQR</button>
+      <button class="success small" onclick="settleTable('${table.code}', 'Tiền mặt')">Thu tiền mặt &amp; Đóng bàn</button>
+      <button class="small danger" onclick="clearTable('${table.code}')">Xóa bàn</button>
+    </div>
+  `;
+}
+
+function ackCallStaff(code) {
+  const t = state.tables.find((x) => x.code === code);
+  if (!t) return;
+  t.callStaff = false;
+  saveState(true);
+  renderAll();
+}
+
+function confirmPendingOrder(code) {
+  const t = state.tables.find((x) => x.code === code);
+  if (!t) return;
+  t.status = "serving";
+  saveState(true);
+  renderAll();
+  showToast(`Đã xác nhận đơn Bàn ${code}`);
+}
+
+function changeTableItemQty(code, idx, delta) {
+  const t = state.tables.find((x) => x.code === code);
+  if (!t || !t.items[idx]) return;
+  t.items[idx].qty += delta;
+  if (t.items[idx].qty <= 0) t.items.splice(idx, 1);
+  if (t.items.length === 0 && t.status !== "pending") t.status = "free";
+  saveState(true);
+  renderAll();
+}
+
+function removeTableItem(code, idx) {
+  const t = state.tables.find((x) => x.code === code);
+  if (!t || !t.items[idx]) return;
+  t.items.splice(idx, 1);
+  if (t.items.length === 0 && t.status !== "pending") t.status = "free";
+  saveState(true);
+  renderAll();
+}
+
+function quickAddAtCounter(code) {
+  const item = MENU_ITEMS[0];
+  openItemModal(item, (configured) => {
+    const t = state.tables.find((x) => x.code === code);
+    if (!t) return;
+    t.items.push(configured);
+    if (t.status === "free") t.status = "serving";
+    saveState(true);
+    renderAll();
+    showToast(`Đã thêm ${configured.name} vào Bàn ${code}`);
+  });
+}
+
+function clearTable(code) {
+  const t = state.tables.find((x) => x.code === code);
+  if (!t) return;
+  t.items = [];
+  t.customerName = "";
+  t.callStaff = false;
+  t.status = "free";
+  saveState(true);
+  renderAll();
+  showToast(`Đã làm trống Bàn ${code}`);
+}
+
+function settleTable(code, method) {
+  const t = state.tables.find((x) => x.code === code);
+  if (!t) return;
+  const total = getTableTotal(t);
+  if (total <= 0) {
+    showToast(`Bàn ${code} chưa có món để thanh toán`);
+    return;
+  }
+  state.history.unshift({
+    id: "HD" + Date.now().toString().slice(-6),
+    tableCode: t.code,
+    customerName: t.customerName || "Khách lẻ",
+    itemsCount: t.items.reduce((s, x) => s + x.qty, 0),
+    total,
+    method,
+    paidAt: new Date().toLocaleString("vi-VN")
+  });
+  t.items = [];
+  t.customerName = "";
+  t.callStaff = false;
+  t.status = "free";
+  closeModal("payModal");
+  saveState(true);
+  renderAll();
+  showToast(`Đã xác nhận thanh toán ${formatMoney(total)} (${method}) cho Bàn ${code}`);
+}
+
+/* KHÁCH HÀNG */
+function renderCustomerSelect() {
+  const sel = document.getElementById("custTableSelect");
+  sel.innerHTML = "";
+  state.tables.forEach((t) => {
+    const opt = document.createElement("option");
+    opt.value = t.code;
+    opt.textContent = `Bàn ${t.code}`;
+    if (t.code === customerTableCode) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  document.getElementById("custTableLabel").textContent = `Đang ngồi tại: Bàn ${customerTableCode}`;
+  document.getElementById("custTableFixedBadge").textContent = `Bàn ${customerTableCode}`;
+}
+
+function onCustomerTableChange(val) {
+  if (isCustomerLockedMode) return;
+  customerTableCode = String(val).padStart(2, "0");
+  ensureTableExists(customerTableCode);
+  document.getElementById("custTableLabel").textContent = `Đang ngồi tại: Bàn ${customerTableCode}`;
+  document.getElementById("custTableFixedBadge").textContent = `Bàn ${customerTableCode}`;
+  renderCustomerTableBill();
+}
+
+function renderCategories() {
+  const cats = ["Tất cả", "Cà phê", "Trà trái cây & Trà sữa", "Đá xay & Đặc biệt"];
+  const bar = document.getElementById("categoryBar");
+  bar.innerHTML = "";
+  cats.forEach((c) => {
+    const btn = document.createElement("button");
+    btn.className = `cat-btn ${activeCategory === c ? "active" : ""}`;
+    btn.textContent = c;
+    btn.onclick = () => {
+      activeCategory = c;
+      renderCategories();
+      renderCustomerMenu();
+    };
+    bar.appendChild(btn);
+  });
+}
+
+function renderCustomerMenu() {
+  const list = document.getElementById("customerMenuList");
+  const filtered = activeCategory === "Tất cả"
+    ? MENU_ITEMS
+    : MENU_ITEMS.filter((m) => m.category === activeCategory);
+
+  list.innerHTML = "";
+  filtered.forEach((m) => {
+    const row = document.createElement("div");
+    row.className = "menu-item";
+    row.innerHTML = `
+      <div>
+        <div class="menu-name">${m.name}</div>
+        <div class="menu-desc">${m.desc}</div>
+        <div class="menu-price">${formatMoney(m.price)}</div>
+      </div>
+      <button class="primary small" onclick="onClickAddMenuItem('${m.id}')">+ Chọn</button>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function onClickAddMenuItem(menuId) {
+  const item = MENU_ITEMS.find((m) => m.id === menuId);
+  if (!item) return;
+  openItemModal(item, (configured) => {
+    cart.push(configured);
+    renderCart();
+    showToast(`Đã thêm ${configured.name}`);
+  });
+}
+
+function openItemModal(menuItem, onConfirm) {
+  let sugar = SUGAR_OPTIONS[0];
+  let ice = ICE_OPTIONS[0];
+  const chosenToppings = new Set();
+
+  document.getElementById("itemModalTitle").textContent = `${menuItem.name} • ${formatMoney(menuItem.price)}`;
+  document.getElementById("itemNoteInput").value = "";
+
+  const sugarBox = document.getElementById("sugarChips");
+  sugarBox.innerHTML = "";
+  SUGAR_OPTIONS.forEach((s) => {
+    const ch = document.createElement("div");
+    ch.className = `chip ${s === sugar ? "selected" : ""}`;
+    ch.textContent = s;
+    ch.onclick = () => {
+      sugar = s;
+      sugarBox.querySelectorAll(".chip").forEach((x) => x.classList.remove("selected"));
+      ch.classList.add("selected");
+    };
+    sugarBox.appendChild(ch);
+  });
+
+  const iceBox = document.getElementById("iceChips");
+  iceBox.innerHTML = "";
+  ICE_OPTIONS.forEach((ic) => {
+    const ch = document.createElement("div");
+    ch.className = `chip ${ic === ice ? "selected" : ""}`;
+    ch.textContent = ic;
+    ch.onclick = () => {
+      ice = ic;
+      iceBox.querySelectorAll(".chip").forEach((x) => x.classList.remove("selected"));
+      ch.classList.add("selected");
+    };
+    iceBox.appendChild(ch);
+  });
+
+  const topBox = document.getElementById("toppingChips");
+  topBox.innerHTML = "";
+  TOPPING_OPTIONS.forEach((tp) => {
+    const ch = document.createElement("div");
+    ch.className = "chip";
+    ch.textContent = `${tp.name} +${formatMoney(tp.price)}`;
+    ch.onclick = () => {
+      if (chosenToppings.has(tp.id)) {
+        chosenToppings.delete(tp.id);
+        ch.classList.remove("selected");
+      } else {
+        chosenToppings.add(tp.id);
+        ch.classList.add("selected");
+      }
+    };
+    topBox.appendChild(ch);
+  });
+
+  const confirmBtn = document.getElementById("itemModalConfirmBtn");
+  confirmBtn.onclick = () => {
+    const toppingsArr = TOPPING_OPTIONS.filter((t) => chosenToppings.has(t.id));
+    const extraPrice = toppingsArr.reduce((s, t) => s + t.price, 0);
+    const note = document.getElementById("itemNoteInput").value.trim();
+    onConfirm({
+      menuId: menuItem.id,
+      name: menuItem.name,
+      basePrice: menuItem.price,
+      unitPrice: menuItem.price + extraPrice,
+      qty: 1,
+      sugar,
+      ice,
+      toppings: toppingsArr,
+      note
+    });
+    closeModal("itemModal");
+  };
+
+  document.getElementById("itemModal").classList.add("open");
+}
+
+function renderCart() {
+  const list = document.getElementById("cartItemsList");
+  const totalQty = cart.reduce((s, x) => s + x.qty, 0);
+  const totalAmt = cart.reduce((s, x) => s + x.unitPrice * x.qty, 0);
+
+  document.getElementById("cartCount").textContent = totalQty;
+  document.getElementById("cartTotal").textContent = formatMoney(totalAmt);
+
+  if (!cart.length) {
+    list.innerHTML = `<div class="table-meta">Chưa có món trong giỏ.</div>`;
+    return;
+  }
+
+  list.innerHTML = cart.map((it, idx) => `
+    <div class="cart-item">
+      <div>
+        <strong>${it.qty}x ${it.name}</strong> (${formatMoney(it.unitPrice * it.qty)})
+        <div class="table-meta">${[it.sugar, it.ice, ...(it.toppings || []).map(t => "+" + t.name), it.note].filter(Boolean).join(" • ")}</div>
+      </div>
+      <div style="display:flex; gap:4px;">
+        <button class="small" onclick="changeCartQty(${idx}, -1)">-</button>
+        <button class="small" onclick="changeCartQty(${idx}, 1)">+</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function changeCartQty(idx, delta) {
+  if (!cart[idx]) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  renderCart();
+}
+
+function submitCustomerOrder() {
+  if (!cart.length) {
+    showToast("Vui lòng chọn món trước khi gửi");
+    return;
+  }
+  const t = ensureTableExists(customerTableCode);
+  const custName = document.getElementById("custNameInput").value.trim();
+  if (custName) t.customerName = custName;
+
+  cart.forEach((it) => t.items.push({ ...it }));
+  t.status = "pending";
+  t.updatedAt = Date.now();
+  selectedTableCode = t.code;
+  cart = [];
+
+  saveState(true);
+  if (!isCustomerLockedMode) playAlertBeep();
+  renderCart();
+  renderAll();
+  showToast(`Đã gửi gọi món cho Bàn ${t.code}!`);
+}
+
+function callStaffFromCustomer() {
+  const t = ensureTableExists(customerTableCode);
+  t.callStaff = true;
+  selectedTableCode = t.code;
+  saveState(true);
+  if (!isCustomerLockedMode) playAlertBeep();
+  renderAll();
+  showToast(`Đã gửi yêu cầu hỗ trợ tới Bàn ${t.code}`);
+}
+
+function renderCustomerTableBill() {
+  const box = document.getElementById("custTableBillBox");
+  const t = state.tables.find((x) => x.code === customerTableCode);
+  const total = t ? getTableTotal(t) : 0;
+  if (!t || total <= 0) {
+    box.innerHTML = `Hóa đơn Bàn ${customerTableCode}: <strong>0đ</strong>`;
+    return;
+  }
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span>Đã gọi trên Bàn ${customerTableCode} (${t.items.reduce((s, x) => s + x.qty, 0)} món):</span>
+      <strong style="color:var(--primary-dark);">${formatMoney(total)}</strong>
+    </div>
+  `;
+}
+
+/* VIETQR & QR BÀN */
+function getEffectiveBaseUrl() {
+  const cfgUrl = (state.bank.baseUrl || "").trim();
+  if (cfgUrl) return cfgUrl.replace(/\/+$/, "");
+  try {
+    const loc = window.location;
+    if (loc && (loc.protocol === "http:" || loc.protocol === "https:")) {
+      return `${loc.origin}${loc.pathname}`;
+    }
+  } catch (e) {}
+  return DEFAULT_BANK.baseUrl;
+}
+
+function useCurrentPageUrl() {
+  try {
+    const loc = window.location;
+    if (loc && (loc.protocol === "http:" || loc.protocol === "https:")) {
+      const clean = `${loc.origin}${loc.pathname}`;
+      document.getElementById("cfgBaseUrl").value = clean;
+      saveBankConfig();
+      showToast("Đã lấy đường link trang hiện tại");
+      return;
+    }
+  } catch (e) {}
+  showToast("Hãy dán link GitHub Pages vào ô trên");
+}
+
+function saveBankConfig() {
+  state.bank = {
+    bankBin: document.getElementById("cfgBankBin").value.trim() || "970418",
+    accountNo: document.getElementById("cfgAccountNo").value.trim() || "8812879888",
+    accountName: (document.getElementById("cfgAccountName").value.trim() || "NGUYEN HOANG ANH").toUpperCase(),
+    branch: document.getElementById("cfgBranch").value.trim() || "BIDV - PGD Vĩnh Tường",
+    baseUrl: document.getElementById("cfgBaseUrl").value.trim()
+  };
+  saveState(true);
+  renderAllTableQRs();
+}
+
+function buildVietQrUrl(amount, addInfo) {
+  const { bankBin, accountNo, accountName } = state.bank;
+  const cleanAmt = Math.max(0, Math.round(Number(amount || 0)));
+  const infoEncoded = encodeURIComponent(addInfo || "THANH TOAN VINABUCKS");
+  const nameEncoded = encodeURIComponent(accountName || "NGUYEN HOANG ANH");
+  return `https://img.vietqr.io/image/${bankBin}-${accountNo}-compact2.png?amount=${cleanAmt}&addInfo=${infoEncoded}&accountName=${nameEncoded}`;
+}
+
+function openCustomerPaymentModal() {
+  const t = state.tables.find((x) => x.code === customerTableCode);
+  const tableTotal = t ? getTableTotal(t) : 0;
+  const cartTotal = cart.reduce((s, x) => s + x.unitPrice * x.qty, 0);
+  const amount = tableTotal > 0 ? tableTotal : cartTotal;
+
+  if (amount <= 0) {
+    showToast("Chưa có món hoặc hóa đơn để thanh toán QR");
+    return;
+  }
+  if (t && tableTotal > 0) {
+    t.status = "pay_requested";
+    selectedTableCode = t.code;
+    saveState(true);
+    renderTables();
+  }
+  showPaymentModal({
+    title: `Thanh toán QR — Bàn ${customerTableCode}`,
+    amount,
+    content: `THANH TOAN BAN ${customerTableCode}`,
+    onConfirm: () => {
+      if (t && tableTotal > 0) {
+        settleTable(t.code, "VietQR");
+      } else {
+        closeModal("payModal");
+        showToast("Đã ghi nhận yêu cầu thanh toán QR");
+      }
+    }
+  });
+}
+
+function openPayModalForTable(code) {
+  const t = state.tables.find((x) => x.code === code);
+  if (!t) return;
+  const amount = getTableTotal(t);
+  if (amount <= 0) {
+    showToast(`Bàn ${code} chưa có số tiền cần thanh toán`);
+    return;
+  }
+  showPaymentModal({
+    title: `Thanh toán VietQR — Bàn ${code}`,
+    amount,
+    content: `THANH TOAN BAN ${code}`,
+    onConfirm: () => settleTable(code, "VietQR")
+  });
+}
+
+function showPaymentModal({ title, amount, content, onConfirm }) {
+  document.getElementById("payModalTitle").textContent = title;
+  document.getElementById("payBankInfo").innerHTML =
+    `<strong>${state.bank.accountName}</strong><br/>STK: <strong>${state.bank.accountNo}</strong> (${state.bank.branch})`;
+  document.getElementById("payAmountText").textContent = formatMoney(amount);
+  document.getElementById("payContentText").textContent = `Nội dung CK: ${content}`;
+
+  const qrUrl = buildVietQrUrl(amount, content);
+  const imgEl = document.getElementById("vietQrImg");
+  const fallbackBox = document.getElementById("payFallbackQr");
+  fallbackBox.innerHTML = "";
+  imgEl.style.display = "block";
+  imgEl.src = qrUrl;
+  imgEl.onerror = () => {
+    imgEl.style.display = "none";
+    renderQrCodeInto(fallbackBox, `${state.bank.bankBin}|${state.bank.accountNo}|${amount}|${content}`, 160);
+  };
+
+  document.getElementById("payConfirmBtn").onclick = onConfirm;
+  document.getElementById("payModal").classList.add("open");
+}
+
+function renderQrCodeInto(container, text, size = 128) {
+  container.innerHTML = "";
+  if (typeof QRCode !== "undefined") {
+    try {
+      new QRCode(container, {
+        text,
+        width: size,
+        height: size,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      return;
+    } catch (e) {}
+  }
+  container.innerHTML = `<span style="font-size:11px; color:var(--muted);">${text}</span>`;
+}
+
+function renderAllTableQRs() {
+  if (isCustomerLockedMode) return;
+  document.getElementById("cfgBankBin").value = state.bank.bankBin;
+  document.getElementById("cfgAccountNo").value = state.bank.accountNo;
+  document.getElementById("cfgAccountName").value = state.bank.accountName;
+  document.getElementById("cfgBranch").value = state.bank.branch;
+  document.getElementById("cfgBaseUrl").value = state.bank.baseUrl || "";
+
+  const base = getEffectiveBaseUrl();
+  const sep = base.includes("?") ? "&" : "?";
+  const grid = document.getElementById("qrGrid");
+  grid.innerHTML = "";
+
+  state.tables.forEach((t) => {
+    const orderUrl = `${base}${sep}table=${t.code}`;
+    const card = document.createElement("div");
+    card.className = "qr-card";
+    card.innerHTML = `
+      <div style="font-weight:800; font-size:14px;">Bàn ${t.code}</div>
+      <div id="qr-holder-${t.code}" class="qr-holder"></div>
+      <div class="qr-link-text">${orderUrl}</div>
+      <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+        <button class="small primary" onclick="previewScanTable('${t.code}')">Thử bàn</button>
+        <button class="small" onclick="copyText('${orderUrl}')">Copy link</button>
+      </div>
+    `;
+    grid.appendChild(card);
+    renderQrCodeInto(document.getElementById(`qr-holder-${t.code}`), orderUrl, 126);
+  });
+}
+
+function previewScanTable(code) {
+  customerTableCode = String(code).padStart(2, "0");
+  ensureTableExists(customerTableCode);
+  renderCustomerSelect();
+  renderCustomerTableBill();
+  showToast(`Đã chọn giao diện gọi món Bàn ${customerTableCode}`);
+}
+
+function openQrScanModal() {
+  if (isCustomerLockedMode) return;
+  const chips = document.getElementById("scanTableChips");
+  chips.innerHTML = "";
+  state.tables.forEach((t) => {
+    const ch = document.createElement("div");
+    ch.className = `chip ${t.code === customerTableCode ? "selected" : ""}`;
+    ch.textContent = `Bàn ${t.code}`;
+    ch.onclick = () => {
+      previewScanTable(t.code);
+      closeModal("scanModal");
+    };
+    chips.appendChild(ch);
+  });
+  document.getElementById("scanUrlInput").value = "";
+  document.getElementById("scanModal").classList.add("open");
+}
+
+function applyScannedUrl() {
+  const raw = document.getElementById("scanUrlInput").value.trim();
+  if (!raw) return;
+  try {
+    const u = new URL(raw.startsWith("http") ? raw : "https://example.com/" + raw.replace(/^\/+/, ""));
+    const p = u.searchParams.get("table") || u.searchParams.get("ban");
+    const digits = (p || raw).replace(/\D/g, "").slice(-2);
+    if (digits) {
+      previewScanTable(digits);
+      closeModal("scanModal");
+      return;
+    }
+  } catch (e) {}
+  showToast("Không nhận diện được mã bàn từ đường dẫn");
+}
+
+function copyText(txt) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast("Đã sao chép liên kết")).catch(() => showToast(txt));
+  } else {
+    showToast(txt);
+  }
+}
+
+/* BÁO CÁO DOANH THU */
+function renderReport() {
+  if (isCustomerLockedMode) return;
+  const paidSum = state.history.reduce((s, h) => s + Number(h.total || 0), 0);
+  const openSum = state.tables.reduce((s, t) => s + getTableTotal(t), 0);
+
+  document.getElementById("kpiRevenue").textContent = formatMoney(paidSum);
+  document.getElementById("kpiCount").textContent = String(state.history.length);
+  document.getElementById("kpiOpen").textContent = formatMoney(openSum);
+
+  const list = document.getElementById("historyList");
+  if (!state.history.length) {
+    list.innerHTML = `<div class="table-meta">Chưa có giao dịch hoàn tất nào.</div>`;
+    return;
+  }
+
+  list.innerHTML = state.history.map((h) => `
+    <div class="order-line">
+      <div>
+        <div class="order-line-title">${h.id} • Bàn ${h.tableCode} — ${formatMoney(h.total)}</div>
+        <div class="order-line-sub">${h.method} • ${h.itemsCount} món • Khách: ${h.customerName} • ${h.paidAt}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function clearHistory() {
+  state.history = [];
+  saveState(true);
+  renderReport();
+  showToast("Đã xóa lịch sử doanh thu");
+}
+
+function resetDemoData() {
+  state = {
+    tables: createInitialTables(12),
+    bank: { ...DEFAULT_BANK },
+    history: []
+  };
+  cart = [];
+  selectedTableCode = "01";
+  customerTableCode = extractTableCodeFromLocation() || "01";
+  saveState(true);
+  renderAll();
+  showToast("Đã khôi phục dữ liệu mẫu");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function renderAll() {
+  ensureTableExists(customerTableCode);
+  renderTables();
+  renderCustomerSelect();
+  renderCategories();
+  renderCustomerMenu();
+  renderCart();
+  renderCustomerTableBill();
+  if (!isCustomerLockedMode && document.getElementById("tab-qr").style.display !== "none") {
+    renderAllTableQRs();
+  }
+  if (!isCustomerLockedMode && document.getElementById("tab-report").style.display !== "none") {
+    renderReport();
+  }
+}
+
+renderAll();
+</script>
+</body>
+</html>
